@@ -1,546 +1,129 @@
 # NeuroBridge
-## Unified Dementia Care Management Platform
 
-[![React](https://img.shields.io/badge/React-19.2.6-blue?logo=react)](https://react.dev)
-[![Vite](https://img.shields.io/badge/Vite-8.0.12-purple?logo=vite)](https://vitejs.dev)
-[![Tailwind CSS](https://img.shields.io/badge/Tailwind-4.3.0-38B2AC?logo=tailwindcss)](https://tailwindcss.com)
-[![License](https://img.shields.io/badge/License-MIT-green)](LICENSE)
+A frontend prototype of a dementia-care platform with three role-based portals (patient, caregiver, doctor).
 
-NeuroBridge is a comprehensive, role-based healthcare platform designed to streamline early-stage dementia care. It connects patients, caregivers, and healthcare providers in a unified ecosystem, enabling real-time monitoring, seamless communication, and coordinated care management.
+NeuroBridge explores how one app could connect a person with early-stage dementia, their caregiver and their doctor. It is a **frontend-only prototype**: there is no backend, all data is demo data, and state is kept in the browser's `localStorage`. It is not a medical device and makes no clinical decisions.
 
-**Built for the real world**: Fully functional frontend application with no backend dependencies—runs entirely on localStorage for quick prototyping and offline capability.
+## What it does
 
----
+### Patient portal
+Deliberately simple, with large controls and few choices.
 
-## Table of Contents
+- **Dashboard**: today's medicines, appointments and messages
+- **Medicines**: today's schedule; mark a dose as taken
+- **Voice reminders**: an active medicine reminder is read aloud with the browser's Speech Synthesis API and repeats until it is acknowledged
+- **Journal**: memory journal entries with mood and an optional photo
+- **People**: familiar people with their relationship, phone number and a short audio description
+- **Games**: a memory-matching game; scores are saved
+- **SOS**: one tap raises an alert (with a beep) that every open portal sees at once
 
-- [Key Features](#key-features)
-- [The Three Portals](#the-three-portals)
-- [Tech Stack](#tech-stack)
-- [Project Structure](#project-structure)
-- [Getting Started](#getting-started)
-  - [Prerequisites](#prerequisites)
-  - [Installation](#installation)
-  - [Running the Application](#running-the-application)
-  - [Building for Production](#building-for-production)
-- [Demo Accounts](#demo-accounts)
-- [Architecture & State Management](#architecture--state-management)
-- [Design System](#design-system)
-- [API & Data Flow](#api--data-flow)
-- [Development](#development)
-- [How to Contribute](#how-to-contribute)
-- [License](#license)
+### Caregiver portal
+- **Dashboard**: patient status, medicines due and alerts, including the SOS banner
+- **Location**: a safe-zone (geofence) view with an adjustable radius, a location-sharing toggle and location history. **The location data is simulated**; it does not use device GPS.
+- **Medicines, appointments, messages**: medicine compliance, booking appointments, and messaging the doctor
+- **Care plan**: tick off tasks in the care plan the doctor published
+- **Wellbeing**: a caregiver burnout self-check that records scores over time
 
----
+### Doctor portal
+- **Patients**: patient registry, searchable by name or diagnosis stage
+- **Patient profile**: cognitive scores, notes, prescriptions and decision-support output (see below)
+- **Analytics**: Recharts charts for risk levels, support groups and MMSE trend (demo data)
+- **Telemedicine**: a **mock** consultation screen (call timer, video toggle, session notes). There is no real video call.
+- **Appointments and messages**
 
-## Key Features
+## Decision-support rules
 
-### Multi-Role Authentication
-- Secure role-based access control (Patient, Caregiver, Doctor)
-- Demo account system for quick testing
-- Persistent session management via Context API
+`src/utils/predictionLogic.js` holds simple, transparent **rule-based** functions. They are thresholds, not a trained ML model:
 
-### Real-Time Location Tracking
-- Live GPS tracking of patients with map visualization
-- Geofencing alerts for caregivers
-- Location history and route tracking
+| Function | Rule |
+|---|---|
+| `predictRisk(mmse, cdr)` | Low: MMSE ≥ 26 and CDR ≤ 0.5. Moderate: MMSE 20–25. Otherwise High. |
+| `getMonitoringFrequency(age, cdr)` | Daily if age ≥ 80 or CDR ≥ 2; Weekly if age ≥ 70 or CDR ≥ 1; otherwise Monthly |
+| `getVulnerabilityFlag(ses, cdr)` | Flags extra support when SES ≥ 4 and CDR ≥ 1 |
+| `getExerciseRecommendation(educ, mmse)` | Simpler exercises when education ≤ 10 years or MMSE ≤ 20 |
+| `getSupportLevel(cluster)` | Maps a support group label to a description |
 
-### Medicine Management
-- Comprehensive medicine schedules and reminders
-- Compliance tracking and alerts
-- Prescription management by doctors
+The patient records in `src/data/patientsData.js` use dementia-study style fields (age, education years, SES, MMSE, CDR). Their support group labels (Low / Moderate / High Support) are **stored with the demo data**, not computed in the app.
 
-### Memory & Cognitive Tools
-- Memory journal for patients to log daily thoughts
-- Brain games for cognitive stimulation
-- Progress tracking and cognitive assessments
+These thresholds are illustrative. They are not clinically validated and must not be used for real decisions. A real version would need a model trained and validated on a proper dataset, with clinical review.
 
-### Secure Communication
-- Doctor-Caregiver messaging system
-- Real-time notifications
-- Telemedicine console for video consultations
+## How it works
 
-### Analytics & Insights
-- Cognitive progress charts and trends
-- Wellbeing metrics dashboard
-- Patient analytics for doctors
+- **State:** one React Context (`src/context/AppContext.jsx`) holds the app data, the logged-in user, SOS state and the active reminder.
+- **Persistence:** state is saved to `localStorage` (`neurobridge_db`, `nb_users`, `neurobridge_sos_active`, `neurobridge_sos_data`, `neurobridge_active_reminder`).
+- **Cross-tab sync:** a `storage` event listener updates the other open tabs, so an SOS raised in a patient tab shows up immediately in a caregiver or doctor tab. This is how the "real-time" demo works without a server.
+- **Auth:** demo-only. Users and passwords are stored in plain text in `localStorage`, so there is no real security. New users can sign up; a caregiver or doctor links to a patient by patient ID.
+- **Routing:** React Router, with one route per portal page and a shared layout (sidebar, top bar, SOS banner, reminders).
 
-### Emergency SOS System
-- One-tap emergency alert for patients
-- Instant caregiver notification
-- Visual SOS banner with auto-dismiss
+## Tech stack
 
-### Appointment Management
-- Schedule doctor-patient appointments
-- Doctor availability management
-- Appointment reminders and history
+React 19 · Vite · React Router 7 · Tailwind CSS 4 · Recharts · Framer Motion · Lucide icons · ESLint
 
----
-
-## The Three Portals
-
-### **Patient Portal**
-*Designed for simplicity and accessibility*
-
-- **Dashboard**: Quick overview of medicines, upcoming appointments, and messages
-- **Medicines**: View today's schedule with visual indicators
-- **Journal**: Personal memory log with timestamps
-- **People**: Emergency contacts and care network
-- **Games**: Cognitive brain games for mental stimulation
-- **SOS**: One-button emergency alert system
-
-**Design Philosophy**: Intentionally minimal interface. The patient portal does not carry operational weight—passive monitoring runs automatically via caregiver oversight.
-
-### **Caregiver Portal**
-*Real-time monitoring and care coordination*
-
-- **Dashboard**: At-a-glance patient status, medicines due, and alerts
-- **Location**: Live GPS map tracking with geofencing
-- **Medicines**: Track patient compliance and manage prescriptions
-- **Messages**: Communicate with doctors and keep notes
-- **Appointments**: Schedule and manage patient appointments
-- **Care Plan**: Document and track care strategies
-- **Wellbeing**: Monitor mood, sleep, nutrition, and activity levels
-
-**Key Capability**: Caregivers are the operational backbone—they monitor, alert, and coordinate care without requiring patient device engagement.
-
-### **Doctor Portal**
-*Comprehensive patient management and clinical insights*
-
-- **Dashboard**: Patient census with critical alerts
-- **Patients**: Full patient registry with search and filters
-- **Patient Profile**: Detailed clinical history, medications, notes
-- **Appointments**: Manage schedule and consultation history
-- **Messages**: Direct communication with caregivers
-- **Telemedicine**: Video consultation interface
-- **Analytics**: Cognitive trends, compliance rates, and outcomes
-
-**Key Capability**: Doctors have complete visibility into patient populations with powerful analytics for clinical decision-making.
-
----
-
-## Tech Stack
-
-| Layer       | Technology              | Purpose                                    |
-|-------------|-------------------------|--------------------------------------------|
-| **Framework** | React 19.2.6          | UI library and component management        |
-| **Routing** | React Router v7.15.1    | Client-side routing and navigation          |
-| **Styling** | Tailwind CSS 4.3.0      | Utility-first CSS framework                 |
-| **UI Components** | Lucide React 1.16.0 | Icon library (200+ icons)                   |
-| **Charts** | Recharts 3.8.1          | Responsive charts for analytics             |
-| **Animations** | Framer Motion 12.39.0 | Smooth animations and transitions           |
-| **Build Tool** | Vite 8.0.12            | Lightning-fast bundler and dev server       |
-| **State Management** | React Context API | Global state without Redux                  |
-| **Persistence** | localStorage          | Client-side data persistence                |
-| **Linting** | ESLint 10.3.0           | Code quality and standards                  |
-
-### Design Principles
-
-- **Offline-First**: All data stored locally (no backend required)
-- **Accessibility**: WCAG-compliant, keyboard navigation support
-- **Performance**: Optimized with Vite, tree-shaking, code splitting
-- **Responsive**: Mobile-first design that works on all screen sizes
-- **Type Safety**: PropTypes validation for all components
-
----
-
-## Project Structure
+## Project structure
 
 ```
-NeuroBridge/
-├── public/                           # Static assets
-├── src/
-│   ├── components/
-│   │   └── SharedLayout.jsx          # Wrapper component: sidebar, topbar, SOS banner
-│   │
-│   ├── context/
-│   │   └── AppContext.jsx            # Global state management
-│   │                                  # Includes: user auth, patient data, messages,
-│   │                                  # appointments, location tracking, SOS logic
-│   │
-│   ├── data/
-│   │   ├── initialData.js            # Seed data for demo accounts
-│   │   └── patientsData.js           # Patient profiles and mock data
-│   │
-│   ├── pages/
-│   │   ├── LandingPage.jsx           # Welcome page with role selection
-│   │   ├── LoginPage.jsx             # Authentication gate
-│   │   │
-│   │   ├── patient/                  # Patient Portal
-│   │   │   ├── Dashboard.jsx         # Quick overview & pending items
-│   │   │   ├── Medicines.jsx         # Today's schedule & compliance
-│   │   │   ├── Journal.jsx           # Memory journal with timestamps
-│   │   │   ├── People.jsx            # Emergency contacts
-│   │   │   ├── Games.jsx             # Cognitive brain games
-│   │   │   └── SOS.jsx               # Emergency alert page
-│   │   │
-│   │   ├── caregiver/                # Caregiver Portal
-│   │   │   ├── Dashboard.jsx         # Patient status overview
-│   │   │   ├── Location.jsx          # GPS tracking map
-│   │   │   ├── Medicines.jsx         # Prescription management
-│   │   │   ├── Messages.jsx          # Doctor communication
-│   │   │   ├── Appointments.jsx      # Schedule management
-│   │   │   ├── Careplan.jsx          # Care strategy documentation
-│   │   │   └── Wellbeing.jsx         # Health metrics tracking
-│   │   │
-│   │   └── doctor/                   # Doctor Portal
-│   │       ├── Dashboard.jsx         # Patient census & alerts
-│   │       ├── Patients.jsx          # Patient registry
-│   │       ├── PatientProfile.jsx    # Detailed patient clinical data
-│   │       ├── Appointments.jsx      # Consultation scheduling
-│   │       ├── Messages.jsx          # Caregiver messaging
-│   │       ├── Telemedicine.jsx      # Video consultation interface
-│   │       └── Analytics.jsx         # Clinical trends & insights
-│   │
-│   ├── utils/
-│   │   └── predictionLogic.js        # Cognitive assessment calculations
-│   │
-│   ├── App.jsx                       # Main router and app layout
-│   ├── index.css                     # Design system variables, animations
-│   └── main.jsx                      # React entry point
-│
-├── index.html                        # HTML template
-├── vite.config.js                    # Vite configuration
-├── tailwind.config.js                # Tailwind design tokens
-├── eslint.config.js                  # ESLint configuration
-├── package.json                      # Dependencies and scripts
-└── README.md                         # This file
+src/
+├── App.jsx                 routes
+├── main.jsx
+├── index.css
+├── components/
+│   └── SharedLayout.jsx    sidebar, top bar, SOS banner, voice reminders
+├── context/
+│   └── AppContext.jsx      global state, localStorage persistence, cross-tab sync
+├── data/
+│   ├── initialData.js      seed data (medicines, messages, geofence, care plan...)
+│   └── patientsData.js     demo patient records for the doctor portal
+├── pages/
+│   ├── LandingPage.jsx
+│   └── LoginPage.jsx       login and sign-up
+├── portals/
+│   ├── patient/            Dashboard, Medicines, Journal, People, Games, SOS
+│   ├── caregiver/          Dashboard, Location, Medicines, Messages, Appointments, Careplan, Wellbeing
+│   └── doctor/             Dashboard, Patients, PatientProfile, Appointments, Messages, Telemedicine, Analytics
+└── utils/
+    └── predictionLogic.js  rule-based decision-support functions
 ```
 
-### Component Hierarchy
+## Run it
 
-```
-App (Router)
-├── LandingPage
-├── LoginPage
-└── SharedLayout (for all authenticated routes)
-    ├── Sidebar Navigation
-    ├── Topbar (User, Time, Settings)
-    ├── SOS Alert Banner
-    ├── Route Content (Patient/Caregiver/Doctor Pages)
-    └── Toast Notifications
-```
+Requires Node.js 20.19+ or 22.12+ (needed by Vite 8).
 
----
-
-## Getting Started
-
-### Prerequisites
-
-- **Node.js** ≥ 16.x (includes npm)
-- **npm** ≥ 8.x
-- A modern web browser (Chrome, Firefox, Safari, Edge)
-
-### Installation
-
-1. **Clone the repository**
-   ```bash
-   git clone https://github.com/yourusername/neurobridge.git
-   cd NeuroBridge
-   ```
-
-2. **Install dependencies**
-   ```bash
-   npm install
-   ```
-
-3. **Verify installation**
-   ```bash
-   npm run lint
-   ```
-
-### Running the Application
-
-**Development Server** (with hot reload)
 ```bash
+git clone https://github.com/Manha27/neurobridge.git
+cd neurobridge
+npm install
 npm run dev
 ```
-Then open [http://localhost:5173](http://localhost:5173) in your browser.
 
-**Preview Production Build**
-```bash
-npm run build
-npm run preview
-```
+Open http://localhost:5173.
 
-### Building for Production
+Other scripts: `npm run build`, `npm run preview`, `npm run lint`.
 
-```bash
-npm run build
-```
-This generates an optimized build in the `dist/` folder ready for deployment.
+## Demo accounts
 
----
+All demo accounts use the password `demo123`.
 
-## Demo Accounts
+| Role | Email | Name |
+|---|---|---|
+| Patient | patient@demo.com | Ramesh Sharma |
+| Caregiver | caregiver@demo.com | Priya Sharma (daughter) |
+| Doctor | doctor@demo.com | Dr. Ananya Mehta |
 
-NeuroBridge comes with pre-populated demo accounts for testing. Click "Demo Login" on the login page or use these credentials:
+To see the SOS flow, log in as the patient in one tab and as the caregiver in another, then press SOS.
 
-### Patient Account
-- **Role**: Patient
-- **Name**: Sarah Mitchell
-- **Status**: Early-stage Alzheimer's diagnosis
-- **Use Case**: Test the simplified patient interface
+Clearing the site's browser storage resets the demo.
 
-### Caregiver Account
-- **Role**: Caregiver
-- **Name**: Michael Chen
-- **Relationship**: Son
-- **Use Case**: Test monitoring, location tracking, messaging, and care management
+## Limitations
 
-### Doctor Account
-- **Role**: Doctor
-- **Name**: Dr. Emily Rodriguez
-- **Specialty**: Neurology
-- **Use Case**: Test clinical dashboard, patient registry, analytics
+- No backend: data lives in one browser and is not shared between devices.
+- Demo authentication only; passwords are stored in plain text.
+- Location, telemedicine and analytics trends use simulated data.
+- The risk rules are hand-written thresholds, not a validated model.
+- No automated tests yet.
 
-**Note**: All demo data is stored in localStorage. Refreshing or clearing browser data will reset to initial state.
+## Next steps
 
----
-
-## Architecture & State Management
-
-### AppContext (Global State)
-
-The entire application state is managed via React Context API in [src/context/AppContext.jsx](src/context/AppContext.jsx):
-
-**State Structure**:
-```javascript
-{
-  user: { id, name, role, profilePicture },
-  patients: [{ id, name, age, condition, medicines... }],
-  caregivers: [{ ... }],
-  doctors: [{ ... }],
-  messages: [{ from, to, text, timestamp... }],
-  appointments: [{ patientId, doctorId, date, notes... }],
-  location: { patientId, latitude, longitude, timestamp },
-  sos: { active, initiatedBy, timestamp },
-  notifications: [{ id, message, type, read }],
-  medicines: [{ id, name, dosage, schedule... }],
-  wellbeingMetrics: { sleep, mood, nutrition, activity },
-  journalEntries: [{ date, content, mood... }]
-}
-```
-
-**Key Dispatchers**:
-- `setUser()` — Handle authentication
-- `updatePatient()` — Modify patient data
-- `sendMessage()` — Add message to state
-- `triggerSOS()` — Emergency alert logic
-- `updateLocation()` — Track patient location
-- `addJournalEntry()` — Memory journal entries
-
-### Data Persistence
-
-All state is automatically persisted to localStorage with the key `neurobridge_state`. On app load, the context rehydrates from localStorage. For demo/reset purposes, manually clear browser storage.
-
-### Key Features Implementation
-
-**SOS System**: 
-- Triggered via patient portal or SharedLayout banner
-- Sets global SOS state with timestamp
-- Caregiver receives instant notification
-- Auto-dismisses after 5 minutes or manual clear
-
-**Location Tracking**:
-- Simulated GPS coordinates in initial data
-- Real-time updates every 30 seconds (configurable)
-- Geofencing logic: if distance > threshold → alert
-
-**Medicine Compliance**:
-- Daily schedule from patient's prescription list
-- Marked as taken/missed
-- Compliance rate calculated in analytics
-
----
-
-## Design System
-
-### Color Palette
-
-- **Primary**: Emerald/Green (#10b981) — Trust and health
-- **Secondary**: Blue (#3b82f6) — Informational
-- **Danger**: Red (#ef4444) — Alerts and SOS
-- **Warning**: Amber (#f59e0b) — Caution
-- **Neutral**: Slate (#64748b) — Text and backgrounds
-
-### Typography
-
-- **Font Family**: Inter via Google Fonts
-- **Headings**: Bold, 18px–36px
-- **Body**: Regular, 14px–16px
-- **Code**: Monospace, 12px–14px
-
-### Component Patterns
-
-- **Buttons**: Primary (filled), Secondary (outline), Danger
-- **Forms**: Labeled inputs, select dropdowns, textareas
-- **Cards**: Elevated with shadow on hover
-- **Modals**: Centered, with backdrop blur
-- **Alerts**: Inline validation with icon indicators
-
----
-
-## API & Data Flow
-
-### Authentication Flow
-
-```
-1. User visits / (LandingPage)
-2. Choose role → Navigate to /login
-3. Enter credentials or Demo Login
-4. AppContext validates & sets user state
-5. Redirect to role-specific dashboard
-6. All subsequent routes wrapped with SharedLayout
-```
-
-### Messaging Flow
-
-```
-Sender (Message Input)
-  ↓
-AppContext dispatches sendMessage()
-  ↓
-Message added to state + localStorage
-  ↓
-Receiver component (Messages page) re-renders with new message
-  ↓
-Toast notification for receiver (if online)
-```
-
-### SOS Alert Flow
-
-```
-Patient triggers SOS (button or banner)
-  ↓
-triggerSOS() sets sos.active = true
-  ↓
-SharedLayout renders red SOS banner
-  ↓
-Caregiver receives notification
-  ↓
-Caregiver can dismiss or respond with messaging
-  ↓
-SOS auto-clears after 5 min or manual clear
-```
-
----
-
-## Development
-
-### Running ESLint
-
-```bash
-npm run lint
-```
-
-### Code Style
-
-- **Format**: Airbnb JavaScript style guide
-- **Indent**: 2 spaces
-- **Semicolons**: Enabled
-- **Quotes**: Double quotes for JSX, single for JS strings
-
-### Best Practices
-
-1. **Component Structure**:
-   - Functional components with hooks
-   - Props validation with PropTypes
-   - One component per file (unless helper components)
-
-2. **State Management**:
-   - Use Context API for global state
-   - Use `useState` for local component state
-   - Avoid prop drilling
-
-3. **Performance**:
-   - Memoize expensive components with `React.memo`
-   - Use `useCallback` for event handlers
-   - Code-split route components automatically with Vite
-
-4. **Accessibility**:
-   - Use semantic HTML (`<button>`, `<nav>`, `<main>`)
-   - Add alt text to images
-   - Ensure color contrast ratios meet WCAG AA
-   - Support keyboard navigation
-
-### Testing (Future)
-
-```bash
-npm run test          # Run test suite
-npm run test:watch   # Watch mode
-npm run test:coverage # Coverage report
-```
-
----
-
-## How to Contribute
-
-We welcome contributions! Here's how to get started:
-
-1. **Fork the repository** on GitHub
-2. **Create a feature branch**
-   ```bash
-   git checkout -b feature/your-feature-name
-   ```
-3. **Make your changes** with clear, descriptive commits
-4. **Run linting** to ensure code quality
-   ```bash
-   npm run lint
-   ```
-5. **Test thoroughly** in all three portals (Patient, Caregiver, Doctor)
-6. **Push to your fork** and create a **Pull Request**
-7. **Describe your changes** in the PR description
-
-### Guidelines
-
-- **Commit Messages**: Use present tense ("Add feature" not "Added feature")
-- **Code Style**: Follow ESLint configuration (npm run lint)
-- **Testing**: Test your changes in dev mode before submitting
-- **Documentation**: Update README for new features or architectural changes
-- **Issue Resolution**: Reference related issues in commit messages
-
-### Future Roadmap
-
-- [ ] Backend API integration (Node.js + Express)
-- [ ] PostgreSQL database implementation
-- [ ] Real-time communication with Socket.io
-- [ ] Mobile app (React Native)
-- [ ] Advanced analytics dashboard
-- [ ] Multi-language support (i18n)
-- [ ] Offline-first PWA capabilities
-- [ ] Unit and E2E test coverage
-- [ ] CI/CD pipeline (GitHub Actions)
-- [ ] Cloud deployment (Vercel, AWS)
-
----
-
-## License
-
-This project is licensed under the **MIT License** — see the [LICENSE](LICENSE) file for details.
-
----
-
-## Support & Contact
-
-- **Issues**: Report bugs via GitHub Issues
-- **Discussions**: Ask questions in GitHub Discussions
-- **Email**: [your-email@example.com]
-- **Documentation**: See [docs/](docs/) for detailed guides
-
----
-
-## Acknowledgments
-
-- Built with [React](https://react.dev) and [Tailwind CSS](https://tailwindcss.com)
-- Icons from [Lucide React](https://lucide.dev)
-- Charts powered by [Recharts](https://recharts.org)
-- Animations via [Framer Motion](https://www.framer.com/motion)
-
----
-
-**Last Updated**: May 31, 2026 | **Version**: 0.0.1 | **Status**: Active Development
-
----
-
-*NeuroBridge — because care does not stop when memory fades.*
+- A backend (e.g. Supabase or FastAPI + PostgreSQL) with real authentication and role-based access
+- Real device location with consent, and server-side geofence alerts
+- Replace the threshold rules with a model trained and evaluated on a public dementia dataset, with documented metrics
+- Component and end-to-end tests
